@@ -41,14 +41,27 @@
 
 (define (list-of-values-lr exps env)
   (define (iter exps-in env out)
-    (if (no-operands? exps)
-        out
-        (iter (rest-operands exps)
+    (if (no-operands? exps-in)
+        (reverse out)
+        (iter (rest-operands exps-in)
               env
-              (cons (eval (first-operand exps) env) ;; As long as the language is strict, this should force evaluation of the first argument first.
+              (cons (eval (first-operand exps-in) env) ;; As long as the language is strict, this should force evaluation of the first argument first.
                     out))))
   (iter exps env '()))
 
+(define (list-of-values-alt exps env)
+  (if (no-operands? exps)
+      '()
+      (let ((first (eval (first-operand exps) env)))
+        (cons first
+              (list-of-values-alt (rest-operands exps) env)))))
+
+(define (list-of-values-rl exps env)
+  (if (no-operands? exps)
+      '()
+      (let ((rest (list-of-values-rl (rest-operands exps) env)))
+        (cons (eval (first-operand exps) env)
+              rest))))
 
 (define (eval-if exp env)
   (if (true? (eval (if-predicate exp) env))
