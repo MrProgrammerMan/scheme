@@ -22,4 +22,7 @@
 ;; '(1 2 3)
 ;; '(((() . 1) . 2) . 3)
 
-;; If op is associative, the result of foldl and foldr are equivalent
+;; If op is associative, the result of foldl and foldr CAN be equivalent
+;; So long as init commutes with all the elements.
+;; The op being commutative, or init commuting with all elements is sufficient,
+;; but technically not a requirement.
