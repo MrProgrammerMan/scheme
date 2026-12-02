@@ -21,3 +21,5 @@
 ;; 1/6
 ;; '(1 2 3)
 ;; '(((() . 1) . 2) . 3)
+
+;; If op is associative, the result of foldl and foldr are equivalent
