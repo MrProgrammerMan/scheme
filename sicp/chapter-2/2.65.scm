@@ -1,0 +1,223 @@
+(define (make-tree value left right)
+  (list value left right))
+
+(define (entry tree) (car tree))
+(define (left-branch tree) (cadr tree))
+(define (right-branch tree) (caddr tree))
+
+(define the-empty-tree '())
+(define (empty-tree? t) (null? t))
+
+(define the-empty-set the-empty-tree)
+(define (empty-set? s) (empty-tree? s))
+
+(define (element-of-set? x set)
+  (if (null? set)
+      #f
+      (let ((el (car set)))
+        (cond ((< x el) (element-of-set? x (left-branch set)))
+              ((> x el) (element-of-set? x (right-branch set)))
+              (else #t)))))
+
+;; Really bad implementations because this is not the point of the task
+(define (insert-unique x sorted-list)
+  (if (null? sorted-list)
+      (list x)
+      (cond ((> x (car sorted-list)) (cons (car sorted-list) (insert-unique x (cdr sorted-list))))
+            ((< x (car sorted-list)) (cons x sorted-list))
+            (else sorted-list))))
+
+(define (print-tree tree)
+  (define (indent depth)
+    (if (> depth 0)
+        (begin (display "    ")
+               (indent (- depth 1)))))
+  (define (print-node tree depth)
+    (if (not (null? tree))
+        (begin
+          (print-node (right-branch tree) (+ depth 1))
+          (indent depth)
+          (display (entry tree))
+          (newline)
+          (print-node (left-branch tree) (+ depth 1)))))
+  (print-node tree 0))
+
+(define (tree->list tree)
+  (define (copy-to-list tree result-list)
+    (if (null? tree)
+        result-list
+        (copy-to-list (left-branch tree)
+                      (cons (entry tree)
+                            (copy-to-list (right-branch tree)
+                                          result-list)))))
+  (copy-to-list tree '()))
+
+(define (list->tree elements)
+  (define (partial-tree elts n)
+    (if (= n 0)
+        (cons '() elts)
+        (let ((left-size (quotient (- n 1) 2)))
+          (let ((left-result (partial-tree elts left-size)))
+            (let ((left-tree (car left-result))
+                  (non-left-elts (cdr left-result))
+                  (right-size (- n (+ left-size 1))))
+              (let ((this-entry (car non-left-elts))
+                    (right-result (partial-tree (cdr non-left-elts)
+                                                right-size)))
+                (let ((right-tree (car right-result))
+                      (remaining-elts (cdr right-result)))
+                  (cons (make-tree this-entry left-tree right-tree)
+                        remaining-elts))))))))
+  (car (partial-tree elements (length elements))))
+
+(define (adjoin-set x set)
+  (list->tree (insert-unique x (tree->list set))))
+
+(define (filter pred lst)
+  (cond ((null? lst) '())
+        ((pred (car lst)) (cons (car lst) (filter pred (cdr lst))))
+        (else (filter pred (cdr lst)))))
+
+(define (qs-dedup lst)
+  (if (null? lst)
+      '()
+      (let* ((pivot (car lst))
+             (lt (filter (lambda (n) (< n pivot)) lst))
+             (gt (filter (lambda (n) (> n pivot)) lst)))
+        (append (qs-dedup lt)
+                (cons pivot (qs-dedup gt))))))
+
+(define (list->set lst)
+  (list->tree (qs-dedup lst)))
+
+;; TESTS
+(define (test result expected)
+  (display (if (eq? (if result #t #f) expected) "SUCCESS" "ERROR!"))
+  (newline))
+
+(define s1 (list->set '(5 3 9 1 7 11)))
+(define s2 (adjoin-set 4 s1))
+(define s3 (adjoin-set 5 s1))
+(define s4 (adjoin-set 2 the-empty-set))
+(define s5 (list->set '(2 2 2)))
+
+(test (empty-set? the-empty-set) #t)
+(test (empty-set? (list->set '())) #t)
+(test (empty-set? s1) #f)
+(test (element-of-set? 1 the-empty-set) #f)
+
+(test (element-of-set? 1 s1) #t)
+(test (element-of-set? 5 s1) #t)
+(test (element-of-set? 11 s1) #t)
+(test (element-of-set? 0 s1) #f)
+(test (element-of-set? 4 s1) #f)
+(test (element-of-set? 12 s1) #f)
+
+(test (element-of-set? 4 s2) #t)
+(test (element-of-set? 9 s2) #t)
+(test (element-of-set? 4 s1) #f)
+
+(test (element-of-set? 5 s3) #t)
+(test (element-of-set? 11 s3) #t)
+
+(test (empty-set? s4) #f)
+(test (element-of-set? 2 s4) #t)
+(test (element-of-set? 3 s4) #f)
+
+(test (element-of-set? 2 s5) #t)
+(test (empty-set? s5) #f)
+
+;; THE ACTUAL TASK
+;; Assumes no duplicates in the input lists
+(define (union-list l1 l2)
+  (cond ((null? l1) l2)
+        ((null? l2) l1)
+        (else
+         (let ((e1 (car l1))
+               (e2 (car l2)))
+           (cond ((< e1 e2) (cons e1 (union-list (cdr l1) l2)))
+                 ((> e1 e2) (cons e2 (union-list l1 (cdr l2))))
+                 (else (cons e1 (union-list (cdr l1) (cdr l2)))))))))
+
+(define (union-set s1 s2)
+  (list->tree (union-list (tree->list s1) (tree->list s2))))
+
+(define (intersection l1 l2)
+  (if (or (null? l1) (null? l2))
+      '()
+      (let ((e1 (car l1))
+            (e2 (car l2)))
+        (cond ((< e1 e2) (intersection (cdr l1) l2))
+              ((> e1 e2) (intersection l1 (cdr l2)))
+              (else (cons e1 (intersection (cdr l1) (cdr l2))))))))
+
+(define (intersection-set s1 s2)
+  (list->tree (intersection (tree->list s1) (tree->list s2))))
+
+;; MORE TESTS
+(define (test-equal result expected)
+  (display (if (equal? result expected) "SUCCESS" "ERROR!"))
+  (newline))
+
+(test-equal (union-list '() '()) '())
+(test-equal (union-list '(1 2 3) '()) '(1 2 3))
+(test-equal (union-list '() '(1 2 3)) '(1 2 3))
+(test-equal (union-list '(1) '(1)) '(1))
+(test-equal (union-list '(1) '(2)) '(1 2))
+(test-equal (union-list '(2) '(1)) '(1 2))
+(test-equal (union-list '(1 3 5) '(2 4 6)) '(1 2 3 4 5 6))
+(test-equal (union-list '(1 2 3) '(4 5 6)) '(1 2 3 4 5 6))
+(test-equal (union-list '(4 5 6) '(1 2 3)) '(1 2 3 4 5 6))
+(test-equal (union-list '(1 2 3) '(1 2 3)) '(1 2 3))
+(test-equal (union-list '(1 3 5 7) '(3 4 7 9)) '(1 3 4 5 7 9))
+(test-equal (union-list '(5) '(1 3 7 9)) '(1 3 5 7 9))
+(test-equal (union-list '(-5 0 2) '(-7 -5 3)) '(-7 -5 0 2 3))
+(test-equal (union-list '(1 2) '()) '(1 2))
+(test-equal (union-list '() '(3)) '(3))
+(test-equal (union-list '(1 2) '(2 3)) '(1 2 3))
+
+(define set-a (list->set '(5 1 7 3)))
+(define set-b (list->set '(9 3 7 4)))
+(define set-c (list->set '(12 10)))
+
+(define u-ab (union-set set-a set-b))
+(test (element-of-set? 1 u-ab) #t)
+(test (element-of-set? 3 u-ab) #t)
+(test (element-of-set? 4 u-ab) #t)
+(test (element-of-set? 5 u-ab) #t)
+(test (element-of-set? 7 u-ab) #t)
+(test (element-of-set? 9 u-ab) #t)
+(test (element-of-set? 2 u-ab) #f)
+(test (element-of-set? 10 u-ab) #f)
+
+(define u-ae (union-set set-a the-empty-set))
+(test (element-of-set? 1 u-ae) #t)
+(test (element-of-set? 7 u-ae) #t)
+(test (element-of-set? 4 u-ae) #f)
+
+(define u-ea (union-set the-empty-set set-a))
+(test (element-of-set? 1 u-ea) #t)
+(test (element-of-set? 7 u-ea) #t)
+(test (element-of-set? 4 u-ea) #f)
+
+(test (empty-set? (union-set the-empty-set the-empty-set)) #t)
+
+(define i-ab (intersection-set set-a set-b))
+(test (element-of-set? 3 i-ab) #t)
+(test (element-of-set? 7 i-ab) #t)
+(test (element-of-set? 1 i-ab) #f)
+(test (element-of-set? 4 i-ab) #f)
+(test (element-of-set? 5 i-ab) #f)
+(test (element-of-set? 9 i-ab) #f)
+
+(define i-aa (intersection-set set-a set-a))
+(test (element-of-set? 1 i-aa) #t)
+(test (element-of-set? 3 i-aa) #t)
+(test (element-of-set? 5 i-aa) #t)
+(test (element-of-set? 7 i-aa) #t)
+(test (element-of-set? 2 i-aa) #f)
+
+(test (empty-set? (intersection-set set-a set-c)) #t)
+(test (empty-set? (intersection-set set-a the-empty-set)) #t)
+(test (empty-set? (intersection-set the-empty-set set-a)) #t)
+(test (empty-set? (intersection-set the-empty-set the-empty-set)) #t)
