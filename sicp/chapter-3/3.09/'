@@ -1,0 +1,108 @@
+#set page(paper: "a4", margin: 2.5cm)
+#set text(size: 11pt)
+#set text(lang: "en")
+
+#align(center + horizon)[
+  #text(2em, weight: "bold")[SICP - excersie 3.09]
+  #v(10pt)
+  Jonas Hazeland Baugerud \
+  #datetime.today().display()
+]
+
+#pagebreak()
+
+To begine with, factorial is defined in the global environment. As per the environment evaluation rule, evaluate (factorial 6), a new frame, E1, is created with the formal parameter n bound to the argument 6.
+#align(center)[
+  #figure(
+    image(
+      "diagrams/1-e1.svg",
+    ),
+  )
+]
+
+After the symbol factorial is evaluated to its corresponding procedure, this procedure needs to be applied to 6. This is done by evaluating the body of the procedure in the new environment created. In this case, the body consists of an if (special form), that asks if n equals 1. It does not, so the alternative branch is evaluated, (\* n (factorial (- n 1))).
+#align(center)[
+  #figure(
+    image(
+      "diagrams/2-e1-substituted.svg",
+    ),
+  )
+]
+
+Before \* can be applied, the arguments must be evaluated recursively. (- n 1) is first evaluated to be 5 [not pictured], and a call is made to (factorial 5).
+#align(center)[
+  #figure(
+    image(
+      "diagrams/3-e2.svg",
+    ),
+  )
+]
+
+factorial is substituted, and the if branch stills gives the alternative since n is not 1. Here, when the = procedure is applied, n is encuntered in the immidiate frame the call is made in. Here, n is 5. Therefore, n is "updated", and the old n (in the parent frame) is not seen. n is shadowed.
+#align(center)[
+  #figure(
+    image(
+      "diagrams/4-e2-substituted.svg",
+    ),
+  )
+]
+
+The process of evaluating the argument (i.e.: decrementing n) and making a new call to factorial continues, creating a line of calls (a stack). This is the recursive process shown. Note that in addition to making new calls to itself, factorial actually ends by multiplying the result of that call with n. In other words, \* n is a deferred computation that's waiting on the result of n. This is important when comparing to the iterative version later.
+#align(center)[
+  #figure(
+    image(
+      "diagrams/5-eval-fully-expanded.svg",
+    ),
+  )
+]
+
+In the end, we get to a point where n is 1, and the if test chooses the consequence expression. The consequence in factorial is just 1.
+#align(center)[
+  #figure(
+    image(
+      "diagrams/6-eval-fully-expanded-substituted.svg",
+    ),
+  )
+]
+
+Below you can see the calls with (- n 1) substituted. In reality this happend before a new call to factorial is made, but I forgot to change it when the diagram was made.
+#align(center)[
+  #figure(
+    image(
+      "diagrams/7-fully-expanded-simplified.svg",
+    ),
+  )
+]
+
+Since (factorial 1) has returned the value of 1, the parent call (shown in frame E5), is left with evaluating (\* n 1), where n is 2.
+#align(center)[
+  #figure(
+    image(
+      "diagrams/8-eval-contraction-start.svg",
+    ),
+  )
+]
+
+The result is 2*1=2.
+#align(center)[
+  #figure(
+    image(
+      "diagrams/9-eval-contraction-step-2-simplified.svg",
+    ),
+  )
+]
+#align(center)[
+  #figure(
+    image(
+      "diagrams/10-eval-step-3-contraction.svg",
+    ),
+  )
+]
+#align(center)[
+  #figure(
+    image(
+      "diagrams/11-eval-last-step-contraction.svg",
+    ),
+  )
+]
+

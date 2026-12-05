@@ -1,4 +1,4 @@
-{ ... }: {
+{...}: {
   flake.typstargs = {
     typstSource = "./main.typ";
     fontPaths = [

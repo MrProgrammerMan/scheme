@@ -47,7 +47,7 @@ Dette dokumentet inneholder svar på tegne-oppgavene i oblig 2b. Jeg har også v
       image(
         "diagrams/c2-env-diagram.svg",
       ),
-      caption: [Komplett omgivelsesdiagram over kjøringen av `(c2)` i oppgave 1b.]
+      caption: [Komplett omgivelsesdiagram over kjøringen av `(c2)` i oppgave 1b.],
     ) <komplett>
   ]
 ]
@@ -58,7 +58,7 @@ Dette dokumentet inneholder svar på tegne-oppgavene i oblig 2b. Jeg har også v
       image(
         "diagrams/c2-env-diagram-simplified.svg",
       ),
-      caption: [Forenklet omgivelsesmodell for kall til `(c2)` i oppgave 1b.]
+      caption: [Forenklet omgivelsesmodell for kall til `(c2)` i oppgave 1b.],
     ) <forenklet>
   ]
 ]
@@ -85,18 +85,20 @@ Dette dokumentet inneholder svar på tegne-oppgavene i oblig 2b. Jeg har også v
   #align(center)[
     #figure(
       image(
-        "diagrams/bar-cons-diagram.svg", width: 60%
+        "diagrams/bar-cons-diagram.svg",
+        width: 60%,
       ),
-      caption: [Resultatet av `(list 'a 'b 'c 'd 'e)`]
+      caption: [Resultatet av `(list 'a 'b 'c 'd 'e)`],
     ) <liste>
   ]
 
   #align(center)[
     #figure(
       image(
-        "diagrams/bar-cons-diagram-cyclic.svg", width: 60%
+        "diagrams/bar-cons-diagram-cyclic.svg",
+        width: 60%,
       ),
-      caption: [liste nå med sykel]
+      caption: [liste nå med sykel],
     ) <syklisk>
   ]
 ]
@@ -110,18 +112,20 @@ Dette dokumentet inneholder svar på tegne-oppgavene i oblig 2b. Jeg har også v
   #align(center)[
     #figure(
       image(
-        "diagrams/towel-cons-diagram.svg", width: 60%
+        "diagrams/towel-cons-diagram.svg",
+        width: 60%,
       ),
-      caption: [Liste '(bring a towel).]
+      caption: [Liste '(bring a towel).],
     ) <towel>
   ]
 
   #align(center)[
     #figure(
       image(
-        "diagrams/towel-cons-diagram-weird.svg", width: 60%
+        "diagrams/towel-cons-diagram-weird.svg",
+        width: 60%,
       ),
-      caption: [Liste hvor `car` og `cdr` peker samme sted.]
+      caption: [Liste hvor `car` og `cdr` peker samme sted.],
     ) <rart>
   ]
 ]
@@ -142,6 +146,9 @@ Dette dokumentet inneholder svar på tegne-oppgavene i oblig 2b. Jeg har også v
 
 = *Appendix (kopi av kode)*
 
-#text(size: 9pt)[oblig2b.scm, ligger også vedlagt ved siden av dette dokumentet.] 
+#text(
+  size: 9pt,
+)[oblig2b.scm, ligger også vedlagt ved siden av dette dokumentet.]
 
-#raw( read("code/oblig2b.scm"), lang: "lisp", block: true, )
+#raw(read("code/oblig2b.scm"), lang: "lisp", block: true)
+
