@@ -34,6 +34,7 @@
   }
   #dot.live  { background: #4caf7d; box-shadow: 0 0 6px #4caf7d88; }
   #dot.flash { background: var(--accent); box-shadow: 0 0 8px var(--accent); }
+  #dot.wait  { background: var(--text-dim); }
   #dot.error { background: #e05555; box-shadow: 0 0 6px #e0555588; }
 
   #label { color: var(--text-dim); letter-spacing: 0.08em; font-size: 10px; text-transform: uppercase; }
@@ -99,14 +100,15 @@
 pdfjsLib.GlobalWorkerOptions.workerSrc =
   'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
 
-const PDF_URL = 'main.pdf';
-const POLL_MS = 400;
+const PDF_URL   = 'main.pdf';
+const POLL_MS   = 300;   // how often to check while the tab is visible
+const IDLE_MS   = 1500;  // how often to check while the tab is hidden
+const SETTLE_MS = 120;   // file must look the same for this long before we read it
 
-let scale = 1.25;
-let currentPdf = null;
-let rendering = false;
-let pendingReload = false;
-let lastFingerprint = null;
+let scale      = 1.25;
+let currentPdf = null;   // parsed pdf.js document; zoom re-renders from this, no refetch
+let lastSig    = null;   // signature of the version currently on screen
+let useHead    = true;   // switch to full-download hashing if the server lacks HEAD/validators
 
 const viewer    = document.getElementById('viewer');
 const container = document.getElementById('pdf-container');
@@ -114,95 +116,158 @@ const dot       = document.getElementById('dot');
 const statusEl  = document.getElementById('status');
 const zoomLbl   = document.getElementById('zoom-level');
 
-async function fetchPdf() {
-  const res = await fetch(PDF_URL + '?_=' + Date.now());
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+
+function setState(cls, text) {
+  dot.className = cls;
+  statusEl.textContent = text;
+  statusEl.className = cls === 'flash' ? 'updated' : '';
+}
+
+// ---- change detection -------------------------------------------------------
+
+async function fetchBytes() {
+  const res = await fetch(PDF_URL, { cache: 'no-store' });
   if (!res.ok) throw new Error('HTTP ' + res.status);
-  const bytes = await res.arrayBuffer();
-  const fingerprint = quickHash(bytes);
-  return { bytes, fingerprint };
+  return res.arrayBuffer();
 }
 
 function quickHash(buf) {
   const a = new Uint8Array(buf);
   let h = 0;
-  const step = Math.max(1, Math.floor(a.length / 512));
+  const step = Math.max(1, Math.floor(a.length / 4096));
   for (let i = 0; i < a.length; i += step) h = (Math.imul(31, h) + a[i]) | 0;
+  // always include the tail, where the PDF xref/trailer lives
+  for (let i = Math.max(0, a.length - 256); i < a.length; i++) h = (Math.imul(31, h) + a[i]) | 0;
   return h + ':' + a.length;
 }
 
-async function loadAndRender(resetScroll) {
-  if (rendering) { pendingReload = true; return; }
-  rendering = true;
-
-  const scrollRatio = resetScroll ? 0
-    : viewer.scrollTop / ((viewer.scrollHeight - viewer.clientHeight) || 1);
-
-  try {
-    const { bytes, fingerprint } = await fetchPdf();
-    lastFingerprint = fingerprint;
-
-    const pdf = await pdfjsLib.getDocument({ data: bytes }).promise;
-    currentPdf = pdf;
-
-    const fragments = [];
-    for (let i = 1; i <= pdf.numPages; i++) {
-      const page     = await pdf.getPage(i);
-      const viewport = page.getViewport({ scale });
-      const canvas   = document.createElement('canvas');
-      canvas.width   = viewport.width;
-      canvas.height  = viewport.height;
-      await page.render({ canvasContext: canvas.getContext('2d'), viewport }).promise;
-      const wrap = document.createElement('div');
-      wrap.className = 'page-wrap fresh';
-      wrap.appendChild(canvas);
-      fragments.push(wrap);
+// Cheap check first: a HEAD request and its ETag / Last-Modified / Content-Length.
+// If the server doesn't give us those, fall back to downloading and hashing.
+async function signature() {
+  if (useHead) {
+    const res = await fetch(PDF_URL, { method: 'HEAD', cache: 'no-store' });
+    if (res.status === 405 || res.status === 501) {
+      useHead = false;
+    } else {
+      if (!res.ok) throw new Error('HTTP ' + res.status);
+      const h = res.headers;
+      if (h.get('ETag') || h.get('Last-Modified')) {
+        return { sig: [h.get('ETag'), h.get('Last-Modified'), h.get('Content-Length')].join('|') };
+      }
+      useHead = false;
     }
+  }
+  const bytes = await fetchBytes();
+  return { sig: quickHash(bytes), bytes };
+}
 
-    container.innerHTML = '';
-    fragments.forEach(f => container.appendChild(f));
+async function check() {
+  const a = await signature();
+  if (a.sig === lastSig) return;
 
-    requestAnimationFrame(() => {
-      viewer.scrollTop = resetScroll ? 0
-        : scrollRatio * (viewer.scrollHeight - viewer.clientHeight);
-    });
+  // typst writes the file in place, so wait until it stops changing
+  await sleep(SETTLE_MS);
+  const b = await signature();
+  if (b.sig !== a.sig) return;              // still being written, so try next tick
 
-    dot.className = 'flash';
-    statusEl.textContent = 'updated';
-    statusEl.className = 'updated';
-    setTimeout(() => { dot.className = 'live'; statusEl.textContent = 'watching'; statusEl.className = ''; }, 1000);
-
-  } catch (e) {
-    dot.className = 'error';
-    statusEl.textContent = 'error — is main.pdf here?';
-    statusEl.className = '';
-    console.error(e);
+  const bytes = b.bytes ?? await fetchBytes();
+  let pdf;
+  try {
+    pdf = await pdfjsLib.getDocument({ data: bytes }).promise;
+  } catch (_) {
+    setState('wait', 'compiling…');         // half-written file: keep old pages, retry
+    return;
   }
 
-  rendering = false;
-  if (pendingReload) { pendingReload = false; loadAndRender(false); }
+  const first = !currentPdf;
+  const old = currentPdf;
+  currentPdf = pdf;
+  lastSig = b.sig;
+  await redraw(first);
+  if (old) old.destroy();
+
+  setState('flash', 'updated');
+  setTimeout(() => { if (dot.className === 'flash') setState('live', 'watching'); }, 1000);
 }
 
-async function poll() {
+async function tick() {
   try {
-    const { fingerprint } = await fetchPdf();
-    if (fingerprint !== lastFingerprint) await loadAndRender(false);
-  } catch (_) {}
+    await check();
+    if (currentPdf && dot.className !== 'flash' && dot.className !== 'wait') setState('live', 'watching');
+  } catch (e) {
+    const msg = /HTTP 404/.test(e.message) ? 'main.pdf not found'
+              : /HTTP/.test(e.message)    ? e.message
+              : 'server unreachable';
+    setState('error', msg);
+  }
+  setTimeout(tick, document.hidden ? IDLE_MS : POLL_MS);
 }
 
-function adjustZoom(delta) {
-  scale = Math.max(0.3, Math.min(4, scale + delta));
-  zoomLbl.textContent = Math.round(scale * 100) + '%';
-  if (currentPdf) loadAndRender(false);
-}
+// ---- rendering --------------------------------------------------------------
 
-function fitWidth() {
-  if (!currentPdf) return;
-  currentPdf.getPage(1).then(page => {
-    const vp = page.getViewport({ scale: 1 });
-    scale = (viewer.clientWidth - 56) / vp.width;
-    zoomLbl.textContent = Math.round(scale * 100) + '%';
-    loadAndRender(false);
+async function drawPages(pdf, resetScroll) {
+  const ratio = resetScroll ? 0
+    : viewer.scrollTop / ((viewer.scrollHeight - viewer.clientHeight) || 1);
+  const dpr = window.devicePixelRatio || 1;
+
+  const frags = [];
+  for (let i = 1; i <= pdf.numPages; i++) {
+    const page     = await pdf.getPage(i);
+    const viewport = page.getViewport({ scale });
+    const canvas   = document.createElement('canvas');
+    canvas.width   = Math.floor(viewport.width * dpr);
+    canvas.height  = Math.floor(viewport.height * dpr);
+    canvas.style.width  = Math.floor(viewport.width) + 'px';
+    canvas.style.height = Math.floor(viewport.height) + 'px';
+    await page.render({
+      canvasContext: canvas.getContext('2d'),
+      viewport,
+      transform: dpr !== 1 ? [dpr, 0, 0, dpr, 0, 0] : null,
+    }).promise;
+    const wrap = document.createElement('div');
+    wrap.className = 'page-wrap fresh';
+    wrap.appendChild(canvas);
+    frags.push(wrap);
+  }
+
+  container.replaceChildren(...frags);
+  requestAnimationFrame(() => {
+    viewer.scrollTop = ratio * (viewer.scrollHeight - viewer.clientHeight);
   });
+}
+
+// Coalesces bursts (e.g. mashing zoom) into one trailing render.
+let drawing = null, wantRedraw = false, wantReset = false;
+function redraw(resetScroll = false) {
+  if (!currentPdf) return Promise.resolve();
+  wantRedraw = true;
+  wantReset ||= resetScroll;
+  if (drawing) return drawing;
+  drawing = (async () => {
+    while (wantRedraw) {
+      const reset = wantReset;
+      wantRedraw = wantReset = false;
+      await drawPages(currentPdf, reset);
+    }
+  })().finally(() => { drawing = null; });
+  return drawing;
+}
+
+// ---- zoom -------------------------------------------------------------------
+
+function setScale(s) {
+  scale = Math.max(0.3, Math.min(4, s));
+  zoomLbl.textContent = Math.round(scale * 100) + '%';
+  redraw();
+}
+
+function adjustZoom(delta) { setScale(scale + delta); }
+
+async function fitWidth() {
+  if (!currentPdf) return;
+  const page = await currentPdf.getPage(1);
+  setScale((viewer.clientWidth - 56) / page.getViewport({ scale: 1 }).width);
 }
 
 document.addEventListener('keydown', e => {
@@ -211,10 +276,9 @@ document.addEventListener('keydown', e => {
   if (e.key === '0') fitWidth();
 });
 
-(async () => {
-  await loadAndRender(true);
-  setInterval(poll, POLL_MS);
-})();
+document.addEventListener('visibilitychange', () => { if (!document.hidden) check().catch(() => {}); });
+
+tick();
 </script>
 </body>
 </html>
