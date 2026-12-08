@@ -59,6 +59,10 @@ const frame=id=>st.frames.find(f=>f.id==id);
 const fl=f=>f.name||'(unnamed frame '+f.num+')';
 const cur=()=>sel&&frame(sel.f)||null;
 const curP=()=>sel&&sel.p&&st.procs.find(x=>x.id==sel.p)||null;
+// shared procedure objects: a binding with .ref points at another binding's / orphan's OO
+const byId=id=>{if(String(id)[0]=='p')return st.procs.find(x=>x.id==id)||null;for(const f of st.frames){const b=f.b.find(x=>x.id==id);if(b)return b}return null};
+function tgt(b){let id=b.ref,n=0;while(id&&n++<20){const t=byId(id);if(!t||t===b||(t.type&&t.type!='proc'))return null;if(!t.ref)return id;id=t.ref}return null}
+let pick=null;
 const clamp=(v,a,b)=>Math.min(Math.max(v,a),b);
 const bw=b=>b.body?Math.max(...b.body.split('\n').map(l=>l.length))*CW+10:0;
 
@@ -86,7 +90,7 @@ function layout(){
   });
   // default OO spots: below the frame, first procedure farthest right so arrows don't cross
   st.frames.forEach(f=>{
-    const g=G[f.id],pr=f.b.filter(b=>b.type=='proc'),m=pr.length;
+    const g=G[f.id],pr=f.b.filter(b=>b.type=='proc'&&!tgt(b)),m=pr.length;
     const nh=f.note?f.note.split('\n').length*17+16:0;
     let x=g.x+g.tw+40;
     for(let j=m-1;j>=0;j--){
@@ -98,7 +102,7 @@ function layout(){
   // widen frames so every incoming arrow can arrive vertically
   const need=(id,x)=>{const g=G[id];if(g)g.w=Math.max(g.w,x-g.x)};
   st.frames.forEach(f=>f.b.forEach(b=>{
-    if(b.type!='proc')return;
+    if(b.type!='proc'||tgt(b))return;
     const e=frame(b.env)||f,xv=Math.max(OP[b.id][0]+36,e.x+14);
     XV[b.id]=xv;need(e.id,xv+14);
   }));
@@ -159,11 +163,14 @@ function render(exp){
       if(!exp)b+=`<rect x="${g.x+2}" y="${rc-13}" width="${g.w-4}" height="${ROW}" fill="${bs?'#f3e3df':'transparent'}" data-drag="frame" data-sel="bind" data-f="${f.id}" data-b="${bd.id}" style="cursor:pointer"/>`;
       b+=text(g.x+12,rc,[g.lines[i]],'start','dominant-baseline="central"');
       if(bd.type!='proc')return;
-      const L=OP[bd.id],col=bs?A:S;
+      const ref=tgt(bd),L=OP[ref||bd.id],col=bs?A:S;
       // binding -> OO: starts right after the colon
       const sx=g.x+12+(bd.name.length+1)*CW+6,dy=L[1]-rc;
-      t+=Math.abs(dy)<16?poly([[sx,rc],[L[0]-11,rc]]):poly([[sx,rc],[L[0]+11,rc],[L[0]+11,dy>0?L[1]-11:L[1]+11]]);
+      const ex=L[0]>sx?L[0]-11:L[0]+33; // enter OO from the side facing the binding
+      t+=ref?poly([[sx,rc],[sx,L[1]],[ex,L[1]]]) // shared object: vertical first, then into the side
+        :Math.abs(dy)<16?poly([[sx,rc],[ex,rc]]):poly([[sx,rc],[L[0]+11,rc],[L[0]+11,dy>0?L[1]-11:L[1]+11]]);
       t+=`<circle cx="${sx}" cy="${rc}" r="2.6" fill="${S}" pointer-events="none"/>`;
+      if(ref)return; // shared object: drawn by its owner
       const s=procSym(bd,L,col,`data-sel="bind" data-f="${f.id}" data-b="${bd.id}"`,G[bd.env]||g,exp);
       e+=s[0];b+=s[1];
     });
@@ -180,6 +187,11 @@ function render(exp){
 // ---- dragging ----
 let drag=null;
 svg.onpointerdown=ev=>{
+  if(pick){
+    const t=ev.target.closest('[data-drag="proc"]'),b=pick;
+    if(t){const id=t.dataset.p||t.dataset.b;if(id!=b.id){b.ref=id;if(!tgt(b))b.ref=null}}
+    pick=null;svg.style.cursor='';render();panel();return;
+  }
   const t=ev.target.closest('[data-drag]');
   if(!t){sel=null;render();panel();return}
   if(t.dataset.p){
@@ -233,7 +245,11 @@ function panel(){
     <label>Name</label><input data-k="name" value="${esc(b.name)}">
     <label>Type</label><select data-k="type"><option value="value" ${b.type=='value'?'selected':''}>value</option><option value="proc" ${b.type=='proc'?'selected':''}>procedure</option></select>
     ${b.type=='value'?`<label>Value</label><input data-k="value" value="${esc(b.value)}">`:
-    `<label>Procedure body (line breaks and indentation kept)</label><textarea data-k="body" spellcheck="false" rows="7">${esc(b.body)}</textarea>
+    pick===b?`<p class="hint">Click a procedure's OO on the diagram. Click empty space to cancel.</p>`:
+    tgt(b)?`<p class="hint">Points to an existing procedure object.</p>
+     <div class="row"><button data-act="unref">own procedure object</button></div>`:
+    `<div class="row"><button data-act="pick">point to existing procedure…</button></div>
+     <label>Procedure body (line breaks and indentation kept)</label><textarea data-k="body" spellcheck="false" rows="7">${esc(b.body)}</textarea>
      <label>Environment pointer</label><select data-k="env">${fo(-1,b.env)}</select>
      <div class="row"><button data-act="auto">reset OO position</button></div>`}
     <div class="row"><button data-act="back">&larr; frame</button><button class="danger" data-act="delb">delete binding</button></div>`;
@@ -268,6 +284,8 @@ P.onclick=ev=>{
     f.b.push(bd);sel.b=bd.id;
   }else if(act=='selb')sel.b=a.dataset.b;
   else if(act=='back')sel.b=null;
+  else if(act=='pick'){pick=f.b.find(x=>x.id==sel.b);svg.style.cursor='crosshair'}
+  else if(act=='unref'){f.b.find(x=>x.id==sel.b).ref=null}
   else if(act=='auto'){const b=f.b.find(x=>x.id==sel.b);b.dx=b.dy=null;b.bx=-11;b.by=50}
   else if(act=='delb'){f.b=f.b.filter(x=>x.id!=sel.b);sel.b=null}
   else if(act=='delf'){
