@@ -37,6 +37,7 @@ footer{border-top:1px solid var(--line);padding:7px 24px;font-family:var(--mono)
     <button class="primary" id="add">+ frame</button>
     <button id="addp">+ orphaned procedure</button>
     <button id="exp">export svg</button>
+    <button id="load">load svg</button><input type="file" id="file" accept=".svg,.json" hidden>
     <button class="danger" id="clr">clear</button>
   </div>
 </header>
@@ -158,6 +159,16 @@ function render(exp){
     if(p){const c=g,pg=G[p.id],xv=PV[f.id];
       e+=poly(c.y>pg.y?[[xv,c.y],[xv,pg.y+pg.h]]:[[xv,c.y+c.h],[xv,pg.y]]);}
     b+=`<rect x="${g.x}" y="${g.y}" width="${g.w}" height="${g.h}" fill="#fff" stroke="${fsel?A:S}" stroke-width="${fsel?2.4:1.6}" data-drag="frame" data-f="${f.id}" style="cursor:move"/>`;
+    // binding dots, bottom-up: a shared-object arrow that runs down through a dot below it
+    // gets its own dot pushed right until it clears
+    const SX={},leftOf=L=>L[0]+33<g.x-24; // target OO lies left of this frame
+    for(let i=f.b.length-1;i>=0;i--){
+      const bd=f.b[i];if(bd.type!='proc')continue;
+      const rc=g.y+23+i*ROW,ref=tgt(bd),L=OP[ref||bd.id];let sx=g.x+12+(bd.name.length+1)*CW+6;
+      if(ref&&L[1]>rc&&!leftOf(L))
+        while(f.b.some((o,j)=>j>i&&SX[o.id]!=null&&g.y+23+j*ROW<=L[1]&&Math.abs(SX[o.id]-sx)<8))sx+=12;
+      SX[bd.id]=sx;
+    }
     f.b.forEach((bd,i)=>{
       const rc=g.y+23+i*ROW,bs=!exp&&sel&&sel.b==bd.id;
       if(!exp)b+=`<rect x="${g.x+2}" y="${rc-13}" width="${g.w-4}" height="${ROW}" fill="${bs?'#f3e3df':'transparent'}" data-drag="frame" data-sel="bind" data-f="${f.id}" data-b="${bd.id}" style="cursor:pointer"/>`;
@@ -165,9 +176,14 @@ function render(exp){
       if(bd.type!='proc')return;
       const ref=tgt(bd),L=OP[ref||bd.id],col=bs?A:S;
       // binding -> OO: starts right after the colon
-      const sx=g.x+12+(bd.name.length+1)*CW+6,dy=L[1]-rc;
+      const sx=SX[bd.id],dy=L[1]-rc;
       const ex=L[0]>sx?L[0]-11:L[0]+33; // enter OO from the side facing the binding
-      t+=ref?poly([[sx,rc],[sx,L[1]],[ex,L[1]]]) // shared object: vertical first, then into the side
+      const my=rc+ROW/2,ox=g.x-14;
+      // the target's env arrow leaves its right O sideways, so enter that O from the side the env arrow doesn't use
+      const to=ref&&byId(ref),eg=to&&G[to.env],ev=eg?(L[1]>eg.y+eg.h/2?-1:1):0,ey=L[1]-ev*24;
+      t+=ref&&leftOf(L)?poly(ev?[[sx,rc],[sx,my],[ox,my],[ox,ey],[L[0]+22,ey],[L[0]+22,L[1]-ev*11]]
+                                 :[[sx,rc],[sx,my],[ox,my],[ox,L[1]],[ex,L[1]]]) // shared, to the left: down between rows, out the left side
+        :ref?poly([[sx,rc],[sx,L[1]],[ex,L[1]]]) // shared object: vertical first, then into the side
         :Math.abs(dy)<16?poly([[sx,rc],[ex,rc]]):poly([[sx,rc],[L[0]+11,rc],[L[0]+11,dy>0?L[1]-11:L[1]+11]]);
       t+=`<circle cx="${sx}" cy="${rc}" r="2.6" fill="${S}" pointer-events="none"/>`;
       if(ref)return; // shared object: drawn by its owner
@@ -321,10 +337,28 @@ document.getElementById('exp').onclick=()=>{
   render(true);
   const c=document.getElementById('c'),bb=c.getBBox(),p=24,x=bb.x-p,y=bb.y-p,w=bb.width+2*p,h=bb.height+2*p;
   const body=new XMLSerializer().serializeToString(c);
-  const src=`<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}" viewBox="${x} ${y} ${w} ${h}"><rect x="${x}" y="${y}" width="${w}" height="${h}" fill="#fff"/>${body}</svg>`;
+  const src=`<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}" viewBox="${x} ${y} ${w} ${h}"><metadata id="envd">${esc(JSON.stringify(st))}</metadata><rect x="${x}" y="${y}" width="${w}" height="${h}" fill="#fff"/>${body}</svg>`;
   render();
   const u=URL.createObjectURL(new Blob([src],{type:'image/svg+xml'})),a=document.createElement('a');
   a.href=u;a.download='environment-diagram.svg';a.click();URL.revokeObjectURL(u);
+};
+
+// load: an exported SVG carries the diagram state in <metadata id="envd">; a plain .json file works too
+const fileIn=document.getElementById('file');
+document.getElementById('load').onclick=()=>fileIn.click();
+fileIn.onchange=async()=>{
+  const f=fileIn.files[0];fileIn.value='';if(!f)return;
+  try{
+    const src=await f.text();let s;
+    if(src.trim()[0]=='<'){
+      const m=new DOMParser().parseFromString(src,'image/svg+xml').getElementById('envd');
+      if(!m)throw new Error('This SVG has no saved diagram in it (only SVGs exported by this version can be loaded).');
+      s=JSON.parse(m.textContent);
+    }else s=JSON.parse(src);
+    if(!Array.isArray(s.frames))throw new Error('Not a diagram file.');
+    if(st.frames.length&&!confirm('Replace the current diagram?'))return;
+    st=s;st.procs=st.procs||[];sel=null;pick=null;svg.style.cursor='';render();panel();
+  }catch(e){alert(e.message)}
 };
 
 render();panel();
