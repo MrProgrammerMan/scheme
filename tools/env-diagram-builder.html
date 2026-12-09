@@ -7,7 +7,7 @@
 :root{--ink:#1a1a1a;--paper:#fafaf8;--line:#d8d6d0;--accent:#b5432f;--mono:'JetBrains Mono','SF Mono',Consolas,monospace;--serif:'Iowan Old Style','Palatino Linotype',Georgia,serif}
 *{box-sizing:border-box}
 html,body{margin:0;height:100%;background:var(--paper);color:var(--ink);font-family:var(--serif)}
-body{display:flex;flex-direction:column}
+body{display:flex;flex-direction:column;user-select:none}
 header{padding:14px 24px;border-bottom:1px solid var(--line);display:flex;align-items:baseline;gap:18px;flex-wrap:wrap}
 h1{font-size:17px;margin:0}
 .sub{font-size:13px;color:#77746c;font-family:var(--mono)}
@@ -186,6 +186,7 @@ function render(exp){
 
 // ---- dragging ----
 let drag=null;
+svg.onmousedown=ev=>ev.preventDefault();
 svg.onpointerdown=ev=>{
   if(pick){
     const t=ev.target.closest('[data-drag="proc"]'),b=pick;
