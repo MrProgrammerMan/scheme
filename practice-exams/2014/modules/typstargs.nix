@@ -16,6 +16,10 @@
         dest = "diagrams";
         src = ../diagrams;
       }
+      {
+        dest = "code";
+        src = ../code;
+      }
     ];
   };
 }
