@@ -26,7 +26,7 @@ First, the operands are evaluated. `z2` is the pair it points to in the diagram.
 #raw(read("code/1/c.scm"), lang: "scheme", block: true)
 
 == d
-The process generated is tree-recursive. For the 2 base cases in the `cond`-expression, no calls are made. For the recursive case, 2 self calls are always made.
+The process generated is tree-recursive. For the base case in the `cond`-expression, no calls are made. For the recursive case, 2 self calls are always made.
 
 = 2
 == a
@@ -82,4 +82,4 @@ By looking at the procedures, you can see that their structure is very similar. 
 #raw(read("code/7.scm"), lang: "scheme", block: true))
 
 = 8
-What matters most is whether functions are pure (side-effect-free). Laziness and side effects don't mix well. In lazy evaluation you have no guarantees for the order or timing of effects, or even if all expressions will evaluate at all. Therefore, lazy evaluation can't really be used in a straight forward way when effects are involved. When we implement lazy evaluation, we do it for pure functions. Since these by definition give the same output for the same set of inputs, we can safely memoize them for a (sometimes huge) performance gain with no effect on the semantics of the programs we write. If instead we use memoization on effectful procedurs we can produce incorrect results or even break the procedures entirely since they may exist only to perform a side effect. This creates a connection between lazy evaluation and memoization, even though the two are not necesarrily implemented together and can be used on their own. With lazy evaluation some form of control mechanism must be used for dealing with effects (if the language is to be useful). This may mean opt-in eager evaluation, monadic state threading or other effects systems.
+With applicative-order-evaluation, the arguments are evaluated before being passed to a procedure. In the procedure body, the arguments may be used several times. They still only need to be evaluated once, because the evaluation is done before the procedure is applied. In normal-order-evaluation, a thunk is created instead, only being evaluated if the value is actually used. To avoid having to evaluate the argument many times (call-by-name) we implement memoization (call-by-need). (As opposed to eager evaluation, call-by-value).
