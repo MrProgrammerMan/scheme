@@ -1,0 +1,5 @@
+(define (deep-member x lst)
+  (cond ((null? lst) #f)
+        ((pair? lst) (or (deep-member x (car lst))
+                         (deep-member x (cdr lst))))
+        (else (eq? x lst))))

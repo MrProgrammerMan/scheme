@@ -1,0 +1,6 @@
+(define (search-and-replace pred compute lst)
+  (cond ((null? lst) '())
+        ((pred (car lst)) (cons (compute (car lst))
+                                (search-and-replace pred compute (cdr lst))))
+        (else (cons (car lst)
+                    (search-and-replace pred compute (cdr lst))))))
