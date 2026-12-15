@@ -1,0 +1,11 @@
+(define (slice start end items)
+  (cond ((or (>= start end) (null? items)) '())
+        ((> start 0) (slice (- start 1) (- end 1) (cdr items)))
+        (else (cons (car items)
+                    (slice start (- end 1) (cdr items))))))
+
+(slice 0 3 '(0 1 2 3 4 5 6 7 8 9 10))
+(slice 3 7 '(0 1 2 3 4 5 6 7 8 9 10))
+(slice 1 2 '(a b c d e f))
+(slice 3 20 '(a b c d e f))
+(slice 15 17 '(a b c d e f))

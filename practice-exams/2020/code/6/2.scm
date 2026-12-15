@@ -1,0 +1,7 @@
+(define (cycle lst)
+  (define (iter p)
+    (if (null? p)
+        (iter lst)
+        (cons-stream (car p)
+                     (iter (cdr p)))))
+  (iter lst))
