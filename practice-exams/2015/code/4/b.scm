@@ -1,0 +1,16 @@
+(define (cons x y)
+  (define (set-car! v)
+    (set! x v))
+  (define (set-cdr! v)
+    (set! y v))
+  (lambda (message)
+    (cond ((eq? message 'car) x)
+          ((eq? message 'cdr) y)
+          ((eq? message 'set-car!) set-car!)
+          ((eq? message 'set-cdr!) set-cdr!))))
+
+(define (set-car! p v)
+  ((p 'set-car!) v))
+
+(define (set-cdr! p v)
+  ((p 'set-cdr!) v))

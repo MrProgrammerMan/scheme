@@ -1,0 +1,8 @@
+(define (replace-des x y seq)
+  (define (iter todo)
+    (cond ((null? todo) seq)
+          ((eq? (car todo) x)
+           (set-car! todo y)
+           (iter (cdr todo)))
+          (else (iter (cdr todo)))))
+  (iter seq))
