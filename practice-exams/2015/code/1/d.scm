@@ -1,8 +1,6 @@
 (define (deep-map proc lst)
   (cond ((null? lst) '())
-        ((pair? (car lst))
+        ((pair? lst)
          (cons (deep-map proc (car lst))
                (deep-map proc (cdr lst))))
-        (else
-         (cons (proc (car lst))
-               (deep-map proc (cdr lst))))))
+        (else (proc lst))))

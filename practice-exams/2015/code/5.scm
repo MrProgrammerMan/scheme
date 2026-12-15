@@ -1,5 +1,5 @@
 (define (make-queue n)
-  (let* ((inner '(q)) ;; Inner list seeded with marker for last
+  (let* ((inner (list 'q)) ;; Inner list seeded with marker for last
         (last inner) ;; Last needs to be set to identifyable pair
         (size 0)) ;; 0 items in queue
     (lambda (item) ;; Take an item
