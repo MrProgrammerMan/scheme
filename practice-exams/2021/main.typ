@@ -12,7 +12,7 @@
 
 = 1
 == 1.1
-`define` creates a binding in the current environment. It does not return any values. The exception is `(define y (+ (2) 2))`, which is malformed. `+` is not defined for lists like `(2)`. This results in an error, displayed in the console. For `(define x (+ 2 2))`, x is bound to 4.
+`define` creates a binding in the current environment. It does not return any values. The exception is `(define y (+ (2) 2))`, which is malformed. `(2)` is evaluated first, and `2` is not a procedure. This results in an error, displayed in the console. For `(define x (+ 2 2))`, x is bound to 4. y remains unbound.
 
 == 1.2
 #align(center)[
@@ -89,10 +89,20 @@ Verdiene til `x` og `y` er uendret. Selvom kall til `set!` endrer `x` og `y` er 
 
 = 5
 == 5.1
-Scheme er strict (call-by-value). `body` blir evaluert før argumentene bindes ved applikasjon av `when`. Resultatet av kallene blir derfor at "foobar" printes _først_, så vurderes `when`. Det `when` får som `body` blir verdien av å evaluere `display`, som er udefinert. For at dette skulle fungert måtte man implementert `when` som en special form i evaluatoren. Dette kan man oppnå med Scheme sitt makro-system uten å modifisere evaluatoren selv!
+Scheme er strict/applicative-order (call-by-value). `body` blir evaluert før argumentene bindes ved applikasjon av `when`. Resultatet av kallene blir derfor at "foobar" printes _først_, så vurderes `when`. Det `when` får som `body` blir verdien av å evaluere `display`, som er udefinert. For at dette skulle fungert måtte man implementert `when` som en special form i evaluatoren. Dette kan man oppnå med Scheme sitt makro-system uten å modifisere evaluatoren selv!
 
 == 5.2
-Memoisering lagrer verdien av kall sammen med parametere, slik at disse kan returneres direkte uten ny utregning hvis prosedyren kalles igjen med samme parametere. For lazy evaluation risikerer man å regne ut verdien av argumentene til en prosedyre hver gang argumentet benyttes i kroppen (call-by-name). Dette er veldig vanlig, og derfor veldig kostbart. Memoisering gjør at vi regner de ut en gang istedenfor (call-by-need).
+Memoisering lagrer verdien av kall sammen med parametere, slik at disse kan returneres direkte uten ny utregning hvis prosedyren kalles igjen med samme parametere. For lazy evaluation risikerer man å regne ut verdien av argumentene til en prosedyre hver gang argumentet benyttes i kroppen (call-by-name). Dette er veldig vanlig, og derfor veldig kostbart. Memoisering gjør at vi regner de ut en gang istedenfor (call-by-need). Hvert argument blir en egen _thunk_. Når en thunk evalueres, lagres resultatet i thunken og returneres uten reevaluering senere. Siden argumenter evalueres før prosedyre-kall med strict(applicative-order) evaluation er ikke dette like nødvendig.
 
 == 5.3
-Funksjonell kode blir ofte omtalt som å bety forskjellige ting. Noe som er sentralt er at funksjoner er viktig, og vanligvis at funksjonene fungerer som mattematiske funksjoner. Dette vil si at funksjonene er rene (ikke har side effects) og derfor har noen egenskaper som gjør de veldig lette å jobbe med/resonnere med. For å få mest mulig ut av funksjonell kode er det et behov for førsteklasses funksjoner (muligheten til å behandle funksjoner som verdier). Dette låser opp høyere-ordens funksjoner. Som et resultat av at funksjoner i funksjonell kode ikke har bieffekter sier mange at funksjonell koding er koding med verdier, fremfor variabler. Når x er definert til å være 5, vil det alltid være 5. Funksjonell kode fokuserer på å bygge abstraksjoner med høyere-ordens funksjoner fremfor mutasjon og tilstandsgjemming. Ikke-funksjonell kode passer ofte ikke inn i mønstrene i funksjonell programmering, fordi bieffekter som printing, API-kall og mutering av globale variabler gjør det markant vanskeligere å være sikker på noe som helst (om hvordan koden fungerer/ikke fungerer) uten å ha total oversikt over hele kodebasen og benytte informasjonsgjemming aggressivt. Alle språk som fokuserer på funksjonelle mønstre og prinsipper inkluderer en mekanisme for å kontrollere effekter. Uten dette ville språkene vært lite nyttige og vanskelige å bruke. Scheme har strict evaluation og sekvensiell evaluering av uttrykk tross mulighet for funksjonell kode. Haskell har monader som kontrollerer effekter. Elm dytter effektshåndtering til runtime-systemet. Andre språk har andre effektsystemer.
+Funksjonell kode blir ofte omtalt som å bety forskjellige ting. Noe som er sentralt er at funksjoner er viktig, og vanligvis at funksjonene fungerer som mattematiske funksjoner. Dette vil si at funksjonene er rene (ikke har side effects) og derfor har noen egenskaper som gjør de veldig lette å jobbe med/resonnere med. Noe av det viktigste her er at funksjoner alltid kan erstattes med kroppen deres med argumentene erstattet med de for det gitte kallet uten å endre resultatet av koden. Dette kalles _referential transperancy_.
+
+For å få mest mulig ut av funksjonell kode er det et behov for førsteklasses funksjoner (muligheten til å behandle funksjoner som verdier). Dette åpner for høyere-ordens funksjoner.
+
+Som et resultat av at funksjoner i funksjonell kode ikke har bieffekter sier mange at funksjonell koding er koding med verdier, fremfor variabler. Når x er definert til å være 5, vil det alltid være 5.
+
+Funksjonell kode fokuserer på å bygge abstraksjoner med høyere-ordens funksjoner fremfor mutasjon og tilstandsgjemming.
+
+Ikke-funksjonell kode passer ofte ikke inn i mønstrene i funksjonell programmering, fordi bieffekter som printing, API-kall og mutering av globale variabler gjør det markant vanskeligere å være sikker på noe som helst (om hvordan koden fungerer/ikke fungerer) uten å ha total oversikt over hele kodebasen og benytte informasjonsgjemming aggressivt.
+
+Alle språk som fokuserer på funksjonelle mønstre og prinsipper inkluderer en mekanisme for å kontrollere effekter. Uten dette ville språkene vært lite nyttige og vanskelige å bruke. Scheme har strict evaluation og sekvensiell evaluering av uttrykk tross mulighet for funksjonell kode.
