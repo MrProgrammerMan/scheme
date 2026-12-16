@@ -1,0 +1,6 @@
+(define (unco-cycle-imp cyclic)
+  (define (iter p)
+    (if (eq? (cdr p) cyclic)
+        (set-cdr! p '())
+        (iter (cdr p))))
+  (iter cyclic))

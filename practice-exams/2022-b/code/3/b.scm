@@ -1,0 +1,6 @@
+(define (map+ proc struc)
+  (cond ((null? struc) '())
+        ((atom? (car struc)) (cons (proc (car struc))
+                                   (map+ proc (cdr struc))))
+        (else (cons (map+ proc (car struc))
+                    (map+ proc (cdr struc))))))

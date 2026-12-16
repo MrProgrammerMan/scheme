@@ -1,0 +1,8 @@
+(define (stream-merge s1 s2)
+  (cond ((stream-null? s1) s2)
+        ((stream-null? s2) s1)
+        ((< (stream-car s1) (stream-car s2))
+         (cons-stream (stream-car s1)
+                      (stream-merge (stream-cdr s1) s2)))
+        (else (cons-stream (stream-car s2)
+                           (stream-merge s1 (stream-cdr s2))))))

@@ -1,0 +1,6 @@
+(define (flatten struc)
+  (cond ((null? struc) '())
+        ((atom? (car struc)) (cons (car struc)
+                                   (flatten (cdr struc))))
+        (else (append (flatten (car struc))
+                      (flatten (cdr struc))))))

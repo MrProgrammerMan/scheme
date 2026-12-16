@@ -1,0 +1,6 @@
+(define (undo-cycle-fun cyclic)
+  (define (iter p)
+    (if (eq? (cdr p) cyclic)
+        (cons (car p) '())
+        (cons (car p) (iter (cdr p)))))
+  (iter cyclic))

@@ -1,0 +1,5 @@
+(define (remove-first pred lst)
+  (cond ((null? lst) '())
+        ((pred (car lst)) (cdr lst))
+        (else (cons (car lst)
+                    (remove-first pred (cdr lst))))))

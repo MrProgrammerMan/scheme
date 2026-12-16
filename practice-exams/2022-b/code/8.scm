@@ -1,0 +1,25 @@
+(define (make-empty-stack)
+  (let ((inner '()))
+    (define (push item)
+      (set! inner (cons item inner)))
+    (define (pop)
+      (if (null? inner)
+          "empty stack!"
+          (let ((item (car inner)))
+            (set! inner (cdr inner))
+            item)))
+    (define (empty?)
+      (null? inner))
+    (lambda (m)
+      (cond ((eq? m 'push) push)
+            ((eq? m 'pop) pop)
+            ((eq? m 'empty?) empty?)))))
+
+(define (push s item)
+  ((s 'push) item))
+
+(define (pop s)
+  ((s 'pop)))
+
+(define (empty? s)
+  ((s 'empty?)))
