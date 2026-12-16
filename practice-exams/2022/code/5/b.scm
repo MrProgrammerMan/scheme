@@ -1,0 +1,8 @@
+(define (longest-path tree)
+  (cons (entry tree)
+        (if (leaf? tree)
+            '()
+            (if (> (height (left-branch tree))
+                   (height (right-branch tree)))
+                (longest-path (left-branch tree))
+                (longest-path (right-branch tree))))))

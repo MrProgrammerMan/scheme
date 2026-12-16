@@ -1,0 +1,6 @@
+(define (stream-deriv n f)
+  (define (s-from x)
+    (cons-stream (f x)
+                 (s-from (+ x 1))))
+  (define s (s-from 0))
+  (stream-diff n s))
