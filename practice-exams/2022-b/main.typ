@@ -12,7 +12,7 @@
 
 = 1
 == a
-Prosedyrer kan behandles som verdier, dvs. sendes som argumenter til andre prosedyrer, returneres fra prosedyrer, pakkes inn i par, osv.
+Prosedyrer kan behandles som verdier, dvs. sendes som argumenter til andre prosedyrer, returneres fra prosedyrer, pakkes inn i par, osv. Prosedyrer som tar andre prosedyrer som argumenter eller returnerer prosedyrer kalles høyere-ordens prosedyrer.
 
 == b
 Under AO evalueres argumenter først, så sendes verdiene deres til prosedyren ved applikasjon. `if` er en special form med egne evalueringsregler. For koden evaluert under AO:

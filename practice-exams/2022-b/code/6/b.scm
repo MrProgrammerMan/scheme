@@ -1,6 +1,6 @@
 (define (tree-map proc tree)
   (if (leaf? tree)
-      (proc tree)
+      (make-leaf (proc (entry tree)))
       (make-tree (proc (entry tree))
                  (tree-map proc (left-branch tree))
                  (tree-map proc (right-branch tree)))))
