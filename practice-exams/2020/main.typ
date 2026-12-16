@@ -33,9 +33,12 @@ De regnes alle som sirkulære. Det er en `cdr`-syklus med 3 par som gjentas. All
 
 = 2
 == 2.1
-Prosedyrene transformerer hvert element i en liste med en prosedyre x og returnerer en ny liste med disse resultatene. Vanligvis kaller man denne prosedyren `map`.
+Prosedyrene transformerer hvert element i en liste med en prosedyre x og returnerer en ny liste med disse resultatene. Vanligvis kaller man denne prosedyren `map`, en standard høyere-ordens prosedyre.
 1 og 2 er funksjonelle or modifiserer ikke argumentene sine. 1 genererer en rekursiv prosess, 2 en iterativ(halerekursjon). Minnebruken er derfor lavere for 2. Denne krever et reverseringspass til slutt grunnet naturen av `cons`.
-3 er destruktiv og mer effektiv enn de andre. Imidlertid vil den kunne være uforutsigbar og vanskeligere å jobbe med i en komplisert kontekst.
+2 bygger to lister (pga `reverse`).
+3 er destruktiv og lager ingen nye `cons`-celler. Den er også halerekursiv. Imidlertid vil den kunne være uforutsigbar og vanskeligere å jobbe med i en komplisert kontekst fordi den modifiserer argumentet sitt.
+2 og 3 benytter blokkstruktur for å innkapsle hjelpe-prosedyrer. (intern define)
+`(to-all (lambda (x) (* x 10)) '(1 2 3))` -> `(10 20 30)`
 
 = 3
 == 3.1
