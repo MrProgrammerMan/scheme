@@ -1,0 +1,5 @@
+(define (find-color v t)
+  (cond ((empty-tree? t) #f)
+        ((eq? (value t) v) (color t))
+        ((< v (value t)) (find-color v (left-branch t)))
+        (else (find-color v (right-branch t)))))

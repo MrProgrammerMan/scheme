@@ -1,0 +1,6 @@
+(define (replace org new items)
+  (define (iter lst)
+    (cond ((null? lst) items)
+          ((eq? (car lst) org) (set-car! lst new)))
+    (iter (cdr lst)))
+  (iter items))

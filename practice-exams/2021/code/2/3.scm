@@ -1,0 +1,10 @@
+(define (replace org new items)
+  (define (iter in out)
+    (if (null? in)
+        (reverse out)
+        (iter (cdr in)
+              (cons (if (eq? (car in) org)
+                        new
+                        (car in))
+                    (out)))))
+  (iter items '()))
