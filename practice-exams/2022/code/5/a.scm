@@ -4,6 +4,6 @@
         a
         b))
   (if (leaf? tree)
-      0
+      1
       (+ 1 (max (height (left-branch tree))
                 (height (right-branch tree))))))
